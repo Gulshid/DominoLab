@@ -7,6 +7,7 @@ import '../data/scene_store.dart';
 import '../domain/scene.dart';
 import '../domain/editor.dart';
 import '../game/domino_game.dart';
+import 'help.dart';
 
 class Playground extends StatefulWidget {
   const Playground({super.key, required this.scene, this.challenge});
@@ -22,17 +23,26 @@ class _PlaygroundState extends State<Playground> {
   bool paused = false;
   bool success=false, sound=true, saving=false;
   String? savedId;
+  String? savedName;
+  String? savedSnapshot;
+  String get snapshot => SceneCodec.encode(editor.scene);
+  bool get dirty => snapshot != (savedSnapshot ?? SceneCodec.encode(widget.scene));
   final store=SceneStore();
   Future<void> save() async {
     if(saving)return;
-    final controller=TextEditingController(text:editor.scene.name);
+    final controller=TextEditingController(text:savedName??editor.scene.name);
     final name=await showDialog<String>(context:context,builder:(ctx)=>AlertDialog(title:const Text('Save creation'),content:TextField(controller:controller,maxLength:80,autofocus:true),actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(ctx,controller.text.trim()),child:const Text('Save'))]));
     controller.dispose();
     if(!mounted||name==null||name.isEmpty)return;
     setState(()=>saving=true);
-    try{final saved=await store.save(editor.scene,name,existingId:savedId??(widget.scene.id.startsWith('scene_')?widget.scene.id:null));if(!mounted)return;setState(()=>savedId=saved.id);ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Creation saved locally')));}
+    try{final saved=await store.save(editor.scene,name,existingId:savedId??(widget.scene.id.startsWith('scene_')?widget.scene.id:null));if(!mounted)return;setState((){savedId=saved.id;savedName=saved.name;savedSnapshot=snapshot;});ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Creation saved locally')));}
     catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Save failed: $e')));}
     finally{if(mounted)setState(()=>saving=false);}
+  }
+  Future<void> clearScene() async {
+    if(editor.scene.pieces.isEmpty)return;
+    final confirmed=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(title:const Text('Clear playground?'),content:const Text('Remove all pieces? You can undo this action.'),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Clear'))]));
+    if(confirmed==true&&mounted)setState(()=>editor.replace(Scene(id:editor.scene.id,name:editor.scene.name,pieces:const [])));
   }
   void complete(int token){WidgetsBinding.instance.addPostFrameCallback((_){if(!mounted||token!=revision||!inPlay||success)return;setState(()=>success=true);if(sound)SystemSound.play(SystemSoundType.click);});}
 
@@ -42,7 +52,7 @@ class _PlaygroundState extends State<Playground> {
   Offset? pointer, lineStart;
   @override
   void dispose(){transform.dispose();super.dispose();}
-  void play(){if(widget.challenge!=null&&editor.scene.pieces.length>widget.challenge!.limit){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Remove extra pieces before starting.')));return;}setState((){revision++;final token=revision;game=DominoGame(editor.scene,challenge:widget.challenge,onSuccess:()=>complete(token))..setPlaying(true);paused=false;success=false;});}
+  void play(){if(editor.scene.pieces.isEmpty){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Add a piece before starting.')));return;}if(widget.challenge!=null&&editor.scene.pieces.length>widget.challenge!.limit){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Remove extra pieces before starting.')));return;}setState((){revision++;final token=revision;game=DominoGame(editor.scene,challenge:widget.challenge,onSuccess:()=>complete(token))..setPlaying(true);paused=false;success=false;});}
   void edit(){setState((){game?.setPlaying(false);game=null;paused=false;success=false;});}
   void reset(){if(inPlay)play();else setState((){pointer=null;lineStart=null;transform.value=Matrix4.identity();});}
   void tap(Offset local,Size size){
@@ -56,8 +66,15 @@ class _PlaygroundState extends State<Playground> {
   }
   Widget action(String label,IconData icon,VoidCallback? callback)=>IconButton(tooltip:label,onPressed:callback,icon:Icon(icon));
   @override
-  Widget build(BuildContext context)=>Scaffold(
-    appBar:AppBar(title:Text(editor.scene.name),actions:[if(widget.challenge==null)action('Save',Icons.save_outlined,saving?null:save),action('Sound',sound?Icons.volume_up:Icons.volume_off,()=>setState(()=>sound=!sound)),action('Reset',Icons.restart_alt,reset)]),
+  Widget build(BuildContext context)=>PopScope(
+    canPop:!dirty||widget.challenge!=null,
+    onPopInvokedWithResult:(didPop,result) async {
+      if(didPop)return;
+      final leave=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(title:const Text('Discard unsaved changes?'),content:const Text('Your latest edits have not been saved.'),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Keep editing')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Discard'))]));
+      if(leave==true&&mounted){setState(()=>savedSnapshot=snapshot);WidgetsBinding.instance.addPostFrameCallback((_){if(mounted)Navigator.of(context).pop();});}
+    },
+    child:Scaffold(
+    appBar:AppBar(title:Text(savedName??editor.scene.name),actions:[action('Lab guide',Icons.help_outline,()=>Navigator.of(context).push(MaterialPageRoute(builder:(_)=>const LabHelp()))),if(widget.challenge==null)action('Save',Icons.save_outlined,saving?null:save),action('Sound',sound?Icons.volume_up:Icons.volume_off,()=>setState(()=>sound=!sound)),action('Reset',Icons.restart_alt,reset)]),
     body:SafeArea(child:Padding(padding:const EdgeInsets.all(12),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
       Wrap(spacing:8,runSpacing:4,children:[FilledButton.icon(onPressed:inPlay?edit:null,icon:const Icon(Icons.edit),label:const Text('Edit')),FilledButton.icon(onPressed:inPlay?null:play,icon:const Icon(Icons.play_arrow),label:const Text('Start')),if(inPlay) OutlinedButton.icon(onPressed:()=>setState((){paused=!paused;game!.setPlaying(!paused);}),icon:Icon(paused?Icons.play_arrow:Icons.pause),label:Text(paused?'Resume':'Pause'))]),
       if(widget.challenge!=null) Padding(padding:const EdgeInsets.symmetric(vertical:6),child:Text('${widget.challenge!.description} • ${editor.scene.pieces.length}/${widget.challenge!.limit} pieces')),
@@ -67,9 +84,9 @@ class _PlaygroundState extends State<Playground> {
       Expanded(child:ClipRRect(borderRadius:BorderRadius.circular(16),child:inPlay?GameWidget(key:ValueKey(revision),game:game!):LayoutBuilder(builder:(context,box){final size=Size(box.maxWidth,box.maxHeight);return InteractiveViewer(transformationController:transform,panEnabled:tool=='pan',scaleEnabled:tool=='pan',minScale:.5,maxScale:4,boundaryMargin:const EdgeInsets.all(200),child:GestureDetector(behavior:HitTestBehavior.opaque,onTapUp:tool=='pan'?null:(d)=>tap(d.localPosition,size),onPanStart:tool=='pan'||tool=='select'||tool=='line'?null:(d)=>setState(()=>pointer=BoardPainter.toWorld(d.localPosition,size)),onPanUpdate:tool=='pan'||tool=='select'||tool=='line'?null:(d)=>setState(()=>pointer=BoardPainter.toWorld(d.localPosition,size)),onPanEnd:tool=='pan'||tool=='select'||tool=='line'?null:(_){final p=pointer;if(p!=null)setState((){editor.add(tool,p.dx,p.dy);pointer=null;});},onPanCancel:()=>setState(()=>pointer=null),child:CustomPaint(size:size,painter:BoardPainter(editor.scene,editor.selected,pointer==null?null:editor.preview(tool,pointer!.dx,pointer!.dy),lineStart,widget.challenge))));}))),
       if(!inPlay)...[
         const SizedBox(height:8),SingleChildScrollView(scrollDirection:Axis.horizontal,child:Row(children:[for(final item in ['domino','ball','ramp','barrier','line','select','pan'])Padding(padding:const EdgeInsets.only(right:6),child:ChoiceChip(label:Text(item[0].toUpperCase()+item.substring(1)),selected:tool==item,onSelected:(_)=>setState((){tool=item;pointer=null;lineStart=null;})))])),
-        Wrap(children:[action('Undo',Icons.undo,editor.canUndo?()=>setState(editor.undo):null),action('Redo',Icons.redo,editor.canRedo?()=>setState(editor.redo):null),action('Rotate 15°',Icons.rotate_right,editor.selection!=null?()=>setState(editor.rotate):null),action('Duplicate',Icons.copy,editor.selection!=null?()=>setState(editor.duplicate):null),action('Delete',Icons.delete_outline,editor.selection!=null?()=>setState(editor.delete):null),if(widget.challenge==null)action('Demo row',Icons.view_week,()=>setState(()=>editor.replace(Scene.demo()))),action('Clear scene',Icons.clear_all,()=>setState(()=>editor.replace(Scene.empty))),action('Zoom in',Icons.zoom_in,()=>setState(()=>transform.value=Matrix4.identity()..scale((transform.value.getMaxScaleOnAxis()*1.25).clamp(.5,4.0).toDouble()))),action('Reset view',Icons.fit_screen,()=>setState(()=>transform.value=Matrix4.identity()))])],
+        Wrap(children:[action('Undo',Icons.undo,editor.canUndo?()=>setState(editor.undo):null),action('Redo',Icons.redo,editor.canRedo?()=>setState(editor.redo):null),action('Rotate 15°',Icons.rotate_right,editor.selection!=null?()=>setState(editor.rotate):null),action('Duplicate',Icons.copy,editor.selection!=null?()=>setState(editor.duplicate):null),action('Delete',Icons.delete_outline,editor.selection!=null?()=>setState(editor.delete):null),if(widget.challenge==null)action('Demo row',Icons.view_week,()=>setState(()=>editor.replace(Scene.demo()))),action('Clear scene',Icons.clear_all,clearScene),action('Zoom in',Icons.zoom_in,()=>setState(()=>transform.value=Matrix4.identity()..scale((transform.value.getMaxScaleOnAxis()*1.25).clamp(.5,4.0).toDouble()))),action('Reset view',Icons.fit_screen,()=>setState(()=>transform.value=Matrix4.identity()))])],
       Text('${editor.scene.pieces.length}/150 pieces • ${inPlay?(paused?'PAUSED':'LIVE'):'EDIT'} • Offline',style:Theme.of(context).textTheme.labelMedium)
-    ]))));
+    ])))));
 }
 class BoardPainter extends CustomPainter {
   BoardPainter(this.scene,this.selected,this.preview,this.lineStart,[this.challenge]);
