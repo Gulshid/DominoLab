@@ -1,5 +1,5 @@
 import 'dart:math' as math;
-import 'scene.dart';
+import '../entities/scene.dart';
 
 class SceneEditor {
   SceneEditor(Scene scene) : _scene = scene;

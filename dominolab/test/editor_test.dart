@@ -1,5 +1,6 @@
-import 'package:dominolab/domain/editor.dart';
-import 'package:dominolab/domain/scene.dart';
+
+import 'package:dominolab/features/playground/domain/entities/scene.dart';
+import 'package:dominolab/features/playground/domain/services/editor.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main(){

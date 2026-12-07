@@ -1,4 +1,4 @@
-import 'scene.dart';
+import '../../playground/domain/entities/scene.dart';
 class Challenge {
   const Challenge(this.id,this.title,this.description,this.limit,this.x,this.y,{this.gap=false});
   final String id,title,description;

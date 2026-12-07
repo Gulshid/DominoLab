@@ -1,10 +1,11 @@
 import 'dart:io';
 import 'dart:convert';
+import 'package:dominolab/features/challenges/domain/challenge.dart';
+import 'package:dominolab/features/library/data/scene_codec.dart';
+import 'package:dominolab/features/library/data/scene_store.dart';
+import 'package:dominolab/features/playground/domain/entities/scene.dart';
+import 'package:dominolab/features/playground/domain/services/editor.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:dominolab/domain/scene.dart';
-import 'package:dominolab/domain/challenge.dart';
-import 'package:dominolab/data/scene_store.dart';
-import 'package:dominolab/domain/editor.dart';
 void main(){
  test('challenge only completes once after a dynamic contact and trigger',(){final r=ChallengeRun(Challenge.all.first,10);expect(r.contact(dynamicPiece:true),false);r.armed=true;expect(r.contact(dynamicPiece:false),false);expect(r.contact(dynamicPiece:true),true);expect(r.contact(dynamicPiece:true),false);});
  test('piece limit enforced',(){final r=ChallengeRun(Challenge.all[1],6)..armed=true;expect(r.contact(dynamicPiece:true),false);});

@@ -1,8 +1,8 @@
 import 'package:flame/events.dart';
 import 'package:flame_forge2d/flame_forge2d.dart';
 import 'package:flutter/material.dart';
-import '../domain/scene.dart';
-import '../domain/challenge.dart';
+import '../domain/entities/scene.dart';
+import '../../challenges/domain/challenge.dart';
 import 'fixed_step.dart';
 
 class DominoGame extends Forge2DGame {
@@ -16,7 +16,7 @@ class DominoGame extends Forge2DGame {
   bool playing = false;
   bool triggered = false;
   @override
-  Color backgroundColor() => const Color(0xFF14232C);
+  Color backgroundColor() => const Color(0xFF131D18);
   @override
   Future<void> onLoad() async {
     await super.onLoad();
@@ -48,7 +48,7 @@ class Floor extends BodyComponent {
   final double x,halfWidth;
   @override
   Body createBody() {
-    paint = Paint()..color = const Color(0xFF52727B);
+    paint = Paint()..color = const Color(0xFF546B58);
     final shape = PolygonShape()..setAsBoxXY(halfWidth, .22);
     return world.createBody(BodyDef(position: Vector2(x, Scene.floorY + .22)))
       ..createFixture(FixtureDef(shape, friction: .85));
@@ -61,7 +61,7 @@ class Domino extends BodyComponent with TapCallbacks {
   final int index;
   @override
   Body createBody() {
-    paint = Paint()..color = switch (piece.type) { 'ball' => const Color(0xFFFFBC66), 'ramp' => const Color(0xFF8798FF), 'barrier' => const Color(0xFFB0BEC5), _ => index == 0 ? const Color(0xFFFFBC66) : const Color(0xFF36D9B6) };
+    paint = Paint()..color = switch (piece.type) { 'ball' => const Color(0xFFFFBC66), 'ramp' => const Color(0xFF8798FF), 'barrier' => const Color(0xFFB0BEC5), _ => index == 0 ? const Color(0xFFFFBC66) : const Color(0xFFB9F36A) };
     final Shape shape = piece.type == 'ball'
         ? (CircleShape()..radius = piece.width / 2)
         : (PolygonShape()..setAsBoxXY(piece.width / 2, piece.height / 2));

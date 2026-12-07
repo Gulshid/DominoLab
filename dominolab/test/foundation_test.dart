@@ -1,6 +1,7 @@
-import 'package:dominolab/domain/scene.dart';
-import 'package:dominolab/game/fixed_step.dart';
 
+
+import 'package:dominolab/features/playground/domain/entities/scene.dart';
+import 'package:dominolab/features/playground/engine/fixed_step.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
