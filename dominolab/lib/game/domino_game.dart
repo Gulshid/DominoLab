@@ -15,7 +15,7 @@ class DominoGame extends Forge2DGame {
   @override
   Future<void> onLoad() async {
     await super.onLoad();
-    camera.viewfinder.position = Vector2(0, 1);
+    camera.viewfinder.position = Vector2(0, -2);
     await world.add(Floor());
     for (var i = 0; i < scene.pieces.length; i++) {
       await world.add(Domino(scene.pieces[i], this, i));
@@ -24,7 +24,7 @@ class DominoGame extends Forge2DGame {
   @override
   void onGameResize(Vector2 size) {
     super.onGameResize(size);
-    camera.viewfinder.zoom = (size.x / 19).clamp(1.0, 40.0).toDouble();
+    camera.viewfinder.zoom = (size.x / 19 < size.y / 13 ? size.x / 19 : size.y / 13).clamp(1.0, 40.0).toDouble();
   }
   @override
   void update(double dt) {
@@ -50,14 +50,16 @@ class Domino extends BodyComponent with TapCallbacks {
   final int index;
   @override
   Body createBody() {
-    paint = Paint()..color = index == 0 ? const Color(0xFFFFBC66) : const Color(0xFF36D9B6);
-    final shape = PolygonShape()..setAsBoxXY(piece.width / 2, piece.height / 2);
-    return world.createBody(BodyDef(type: BodyType.dynamic, position: Vector2(piece.x, piece.y), angle: piece.angle))
-      ..createFixture(FixtureDef(shape, density: 1.2, friction: .65, restitution: .03));
+    paint = Paint()..color = switch (piece.type) { 'ball' => const Color(0xFFFFBC66), 'ramp' => const Color(0xFF8798FF), 'barrier' => const Color(0xFFB0BEC5), _ => index == 0 ? const Color(0xFFFFBC66) : const Color(0xFF36D9B6) };
+    final Shape shape = piece.type == 'ball'
+        ? (CircleShape()..radius = piece.width / 2)
+        : (PolygonShape()..setAsBoxXY(piece.width / 2, piece.height / 2));
+    return world.createBody(BodyDef(type: (piece.type == 'ramp' || piece.type == 'barrier') ? BodyType.static : BodyType.dynamic, position: Vector2(piece.x, piece.y), angle: piece.angle))
+      ..createFixture(FixtureDef(shape, density: 1.2, friction: .65, restitution: piece.type == 'ball' ? .25 : .03));
   }
   @override
   void onTapDown(TapDownEvent event) {
-    if (!lab.playing || lab.triggered || index != 0) return;
+    if (!lab.playing || piece.type == 'ramp' || piece.type == 'barrier') return;
     lab.triggered = true;
     body.applyLinearImpulse(Vector2(2.0, 0), point: body.position + Vector2(0, -piece.height * .45));
   }

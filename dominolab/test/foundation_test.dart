@@ -1,4 +1,5 @@
-import 'dart:ui';
+import 'package:dominolab/domain/scene.dart';
+import 'package:dominolab/game/fixed_step.dart';
 
 import 'package:flutter_test/flutter_test.dart';
 
