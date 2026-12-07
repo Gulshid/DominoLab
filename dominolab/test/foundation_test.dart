@@ -1,6 +1,7 @@
+import 'dart:ui';
+
 import 'package:flutter_test/flutter_test.dart';
-import 'package:domino_lab/domain/scene.dart';
-import 'package:domino_lab/game/fixed_step.dart';
+
 void main() {
   test('demo has ten evenly spaced pieces', () {
     final scene = Scene.demo();
@@ -9,7 +10,8 @@ void main() {
     expect(Scene.empty.pieces, isEmpty);
   });
   test('fixed clock uses constant increments', () {
-    final clock = FixedStep(); final steps = <double>[];
+    final clock = FixedStep();
+    final steps = <double>[];
     clock.advance(1 / 60, steps.add);
     expect(steps, [FixedStep.step, FixedStep.step]);
     clock.advance(double.nan, steps.add);
