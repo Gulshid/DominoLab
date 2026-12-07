@@ -2,11 +2,16 @@ import 'package:flame/events.dart';
 import 'package:flame_forge2d/flame_forge2d.dart';
 import 'package:flutter/material.dart';
 import '../domain/scene.dart';
+import '../domain/challenge.dart';
 import 'fixed_step.dart';
 
 class DominoGame extends Forge2DGame {
-  DominoGame(this.scene) : super(gravity: Vector2(0, 9.81), zoom: 20);
+  DominoGame(this.scene, {this.challenge, this.onSuccess}) : super(gravity: Vector2(0, 9.81), zoom: 20);
   final Scene scene;
+  final Challenge? challenge;
+  final VoidCallback? onSuccess;
+  late final ChallengeRun? run = challenge == null ? null : ChallengeRun(challenge!, scene.pieces.length);
+  void hitTarget() { if (playing && (run?.contact(dynamicPiece: true) ?? false)) onSuccess?.call(); }
   final FixedStep _clock = FixedStep();
   bool playing = false;
   bool triggered = false;
@@ -16,7 +21,11 @@ class DominoGame extends Forge2DGame {
   Future<void> onLoad() async {
     await super.onLoad();
     camera.viewfinder.position = Vector2(0, -2);
-    await world.add(Floor());
+    if(challenge?.gap == true) {
+      await world.add(Floor(x:-5.5,halfWidth:3.5));
+      await world.add(Floor(x:5.5,halfWidth:3.5));
+    } else { await world.add(Floor()); }
+    if(challenge != null) await world.add(Target(challenge!,this));
     for (var i = 0; i < scene.pieces.length; i++) {
       await world.add(Domino(scene.pieces[i], this, i));
     }
@@ -35,11 +44,13 @@ class DominoGame extends Forge2DGame {
   void setPlaying(bool value) { playing = value; _clock.reset(); }
 }
 class Floor extends BodyComponent {
+  Floor({this.x=0,this.halfWidth=9});
+  final double x,halfWidth;
   @override
   Body createBody() {
     paint = Paint()..color = const Color(0xFF52727B);
-    final shape = PolygonShape()..setAsBoxXY(9, .22);
-    return world.createBody(BodyDef(position: Vector2(0, Scene.floorY + .22)))
+    final shape = PolygonShape()..setAsBoxXY(halfWidth, .22);
+    return world.createBody(BodyDef(position: Vector2(x, Scene.floorY + .22)))
       ..createFixture(FixtureDef(shape, friction: .85));
   }
 }
@@ -54,13 +65,31 @@ class Domino extends BodyComponent with TapCallbacks {
     final Shape shape = piece.type == 'ball'
         ? (CircleShape()..radius = piece.width / 2)
         : (PolygonShape()..setAsBoxXY(piece.width / 2, piece.height / 2));
-    return world.createBody(BodyDef(type: (piece.type == 'ramp' || piece.type == 'barrier') ? BodyType.static : BodyType.dynamic, position: Vector2(piece.x, piece.y), angle: piece.angle))
+    return world.createBody(BodyDef(userData: this, type: (piece.type == 'ramp' || piece.type == 'barrier') ? BodyType.static : BodyType.dynamic, position: Vector2(piece.x, piece.y), angle: piece.angle))
       ..createFixture(FixtureDef(shape, density: 1.2, friction: .65, restitution: piece.type == 'ball' ? .25 : .03));
   }
   @override
   void onTapDown(TapDownEvent event) {
     if (!lab.playing || piece.type == 'ramp' || piece.type == 'barrier') return;
     lab.triggered = true;
+    lab.run?.armed = true;
     body.applyLinearImpulse(Vector2(2.0, 0), point: body.position + Vector2(0, -piece.height * .45));
+  }
+}
+
+class Target extends BodyComponent with ContactCallbacks {
+  Target(this.challenge,this.lab);
+  final Challenge challenge;
+  final DominoGame lab;
+  @override
+  Body createBody(){
+    paint=Paint()..color=const Color(0xFFFFD166);
+    final shape=CircleShape()..radius=Challenge.radius;
+    return world.createBody(BodyDef(position:Vector2(challenge.x,challenge.y),userData:this))
+      ..createFixture(FixtureDef(shape,isSensor:true));
+  }
+  @override
+  void beginContact(Object other, Contact contact){
+    if(other is Domino && (other.piece.type=='domino'||other.piece.type=='ball'))lab.hitTarget();
   }
 }
